@@ -4,6 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>cursuri-keycloak-lab</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 10.0.15, nu 11.0.0 (versiunea implicită), care nu merge pe net10.0 -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
+  </ItemGroup>
 
 </Project>

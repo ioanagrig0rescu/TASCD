@@ -1,63 +1,21 @@
-using Cursuri.Models;
-using Cursuri.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Cursuri.Controllers;
 
-public class AccountController(IPlatformRegistry platform) : Controller
+public class AccountController : Controller
 {
+    // Nu mai există formular: autentificarea o face Keycloak.
     [HttpGet]
     public IActionResult Login(string? returnUrl)
     {
-        return View(new LoginViewModel { ReturnUrl = returnUrl });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(LoginViewModel model)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var account = platform.FindByUsername(model.Username);
-        if (account is null || !platform.VerifyPassword(account, model.Password))
-        {
-            ModelState.AddModelError("", "The username or the password is not correct.");
-            return View(model);
-        }
-
-        await HttpContext.SignInAsync(UserPrincipal.Create(account));
-        if (Url.IsLocalUrl(model.ReturnUrl))
-            return Redirect(model.ReturnUrl);
-        return RedirectToAction("Index", "Home");
-    }
-
-    [HttpGet]
-    public IActionResult Register()
-    {
-        return View(new RegisterViewModel());
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterViewModel model)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var account = platform.Register(model.Username, model.FullName, model.Matricol, model.Password);
-        if (account is null)
-        {
-            ModelState.AddModelError(nameof(model.Username), platform.FindByUsername(model.Username) is null
-                ? "Registration is closed: the platform has too many accounts."
-                : "This username is already taken.");
-            return View(model);
-        }
-
-        await HttpContext.SignInAsync(UserPrincipal.Create(account));
-        return RedirectToAction(nameof(Me));
+        // Doar adrese locale, ca linkul de login să nu poată trimite utilizatorul pe alt site (open redirect).
+        var target = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index", "Home");
+        return Challenge(new AuthenticationProperties { RedirectUri = target },
+            OpenIdConnectDefaults.AuthenticationScheme);
     }
 
     [Authorize]
@@ -71,11 +29,18 @@ public class AccountController(IPlatformRegistry platform) : Controller
         return View();
     }
 
+    // Persoana s-a autentificat în Keycloak, dar nu are cont pe platformă (vezi KeycloakAccountMapping).
+    public IActionResult NoAccount()
+    {
+        return View();
+    }
+
+    // Ieșirea din aplicație (cookie) ȘI din sesiunea Keycloak (RP-initiated logout).
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Logout()
+    public IActionResult Logout()
     {
-        await HttpContext.SignOutAsync();
-        return RedirectToAction("Index", "Home");
+        return SignOut(new AuthenticationProperties { RedirectUri = Url.Action("Index", "Home") },
+            CookieAuthenticationDefaults.AuthenticationScheme, OpenIdConnectDefaults.AuthenticationScheme);
     }
 }
