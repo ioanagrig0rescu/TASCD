@@ -2,8 +2,6 @@
 
 Ramura: `keycloak`. Aplicatia: `01-autentificare-locala/platforma-cursuri`. Realm: `universitate`, client `cursuri`.
 
-> Campurile marcate cu `[DE COMPLETAT]` se completeaza dupa testele din aplicatie (cerintele 5, 6, 8 si 9).
-
 ---
 
 ## Cerinta 1 - Clientul `cursuri`
@@ -195,13 +193,33 @@ In `OnTokenValidated` (`Cursuri/Services/KeycloakAccountMapping.cs`): studentii 
 
 | Caz | Rezultat asteptat | Rezultat observat |
 |---|---|---|
-| Ana (`s2026001`) | intra, rol `student` | `[DE COMPLETAT]` |
-| Andreea Vasile | intra, rol `profesor` | `[DE COMPLETAT]` |
-| Ioana Marin | intra, rol `administrator`, vede Users | `[DE COMPLETAT]` |
-| Ioana Stan (`S2026003`, inmatriculata, fara cont pe platforma) | pagina "No account on the course platform" | `[DE COMPLETAT]` |
-| Elena Dumitru (cont pe platforma, fara cont Keycloak) | Keycloak refuza autentificarea; contul ei de pe platforma ramane orfan | `[DE COMPLETAT]` |
+| Ana (`s2026001`) | intra, rol `student` | intra; header "AP Ana Popescu - student" |
+| Andreea Vasile | intra, rol `profesor` | intra; header "AV Andreea Vasile - profesor"; fara meniul Users |
+| Ioana Marin | intra, rol `administrator`, vede Users | intra; header "IM Ioana Marin - administrator"; vede meniul si pagina Users |
+| Ioana Stan (`S2026003`, inmatriculata, fara cont pe platforma) | pagina "No account on the course platform" | Keycloak a autentificat-o, platforma a afisat "No account on the course platform" |
+| Elena Dumitru (cont pe platforma, fara cont Keycloak) | Keycloak refuza autentificarea; contul ei de pe platforma ramane orfan | Keycloak: "Invalid username or password"; nu poate intra deloc |
 
-"Who am I" pentru Ana: `[CAPTURA]`
+Observatie la Ioana Stan: platforma a refuzat-o, dar sesiunea Keycloak a ramas deschisa. La urmatorul "Log in", Keycloak a autentificat-o automat din nou ca Ioana Stan, fara parola, iar pe platforma nu exista buton de Log out. Sesiunea s-a inchis doar prin inchiderea ferestrei sau prin endpoint-ul de logout al Keycloak.
+
+**Andreea Vasile:**
+
+![Login Andreea](imagini/ex17-login-andreea.png)
+
+**Ioana Marin:**
+
+![Users Ioana Marin](imagini/ex17-users-ioana-marin.png)
+
+**Ioana Stan:**
+
+![No account Ioana Stan](imagini/ex17-noaccount-ioana-stan.png)
+
+**Elena Dumitru:**
+
+![Elena Dumitru refuzata](imagini/ex17-elena-dumitru-refuzata.png)
+
+**"Who am I" pentru Ana:**
+
+![Who am I Ana](imagini/ex17-whoami-ana.png)
 
 | Type | Value | Issuer |
 |---|---|---|
@@ -213,13 +231,17 @@ In `OnTokenValidated` (`Cursuri/Services/KeycloakAccountMapping.cs`): studentii 
 
 ## Cerinta 6 - Fara inregistrare
 
-Au fost sterse: actiunile `Register`, metoda `Register` din registru, `MaxAccounts`, `RegisterViewModel`, view-ul `Register.cshtml` si butonul Register din header. `/Account/Register` intoarce 404: `[CAPTURA]`
+Au fost sterse: actiunile `Register`, metoda `Register` din registru, `MaxAccounts`, `RegisterViewModel`, view-ul `Register.cshtml` si butonul Register din header. Pagina `/Account/Register` nu mai exista: cererea intoarce 404.
+
+![Register 404](imagini/ex17-register-404.png)
 
 **Identitate afirmata de utilizator vs. identitate centralizata:** In exercitiul 15, oricine isi crea singur un cont, iar numele si matricolul erau afirmate de utilizator (issuer `Self-asserted`): platforma le pastra fara ca cineva sa le fi verificat. Un student putea declara matricolul altcuiva, iar pagina Users putea doar sa semnaleze nepotrivirea cu registrul Secretariatului. Acum identitatea este centralizata: contul Keycloak al studentului este creat de Secretariat, sursa autoritara, iar `student_id` este un atribut pe care utilizatorul nu il poate modifica. Platforma nu mai accepta declaratii, ci primeste afirmatii semnate de un issuer in care are incredere. Pretul este ca nimeni nu mai poate intra fara sa fi fost creat de o autoritate, dar pentru o platforma universitara exact asta este cerinta.
 
 ## Cerinta 7 - Fara parole
 
-Au fost sterse: `VerifyPassword`, `PasswordHasher`, dictionarul cu hash-uri, configurarea `Platform:AdminPassword`, `ResetPassword`, `LoginViewModel` si view-ul `Login.cshtml`. `git grep` pentru acesti termeni nu intoarce nimic: `[CAPTURA]`
+Au fost sterse: `VerifyPassword`, `PasswordHasher`, dictionarul cu hash-uri, configurarea `Platform:AdminPassword`, `ResetPassword`, `LoginViewModel` si view-ul `Login.cshtml`. `git grep` pentru acesti termeni nu intoarce nimic (dupa comanda urmeaza direct promptul):
+
+![git grep gol](imagini/ex17-git-grep.png)
 
 **Responsabilitati la care platforma a renuntat** (acum apartin lui Keycloak sau Secretariatului):
 - stocarea si hash-uirea parolelor, politica de parole
@@ -245,10 +267,15 @@ Pagina `/Admin/Users` este doar de citire: fara schimbarea rolului, resetarea pa
 
 | Cine | Rezultat asteptat | Rezultat observat |
 |---|---|---|
-| Ana | Access denied | `[DE COMPLETAT]` |
-| Andreea Vasile | Access denied | `[DE COMPLETAT]` |
-| Ioana Marin | vede pagina | `[DE COMPLETAT]` |
-| vizitator neautentificat | redirectionat la Keycloak | `[DE COMPLETAT]` |
+| Andreea Vasile | Access denied | Access denied: "You are logged in as Andreea Vasile, but your role does not allow this page." |
+| Ioana Marin | vede pagina | vede pagina, doar de citire: Username, Name, Matricol, Secretariat check, fara butoane de rol / reset / delete |
+| vizitator neautentificat | redirectionat la Keycloak | redirectionat la pagina de login Keycloak |
+
+**Andreea pe `/Admin/Users`:**
+
+![Users Andreea access denied](imagini/ex17-users-andreea-access-denied.png)
+
+**Ioana Marin pe `/Admin/Users`:** captura de la cerinta 5 (`imagini/ex17-users-ioana-marin.png`).
 
 | Operatie | Pagina Users (exercitiul 16) | Consola Keycloak (acum) |
 |---|---|---|
@@ -265,14 +292,32 @@ Toate claim-urile din "Who am I" sunt copii pastrate in cookie-ul platformei la 
 
 | Moment | Rezultat asteptat | Rezultat observat |
 |---|---|---|
-| inainte de re-login (F5 pe "Who am I") | inca apare `role = student` | `[DE COMPLETAT]` |
-| dupa logout + login | niciun claim `role`; Ana intra, pentru ca are cont pe platforma | `[DE COMPLETAT]` |
-| Ana readaugata in `studenti` | da | `[DE COMPLETAT]` |
+| inainte de re-login (refresh) | inca apare `role = student` | in header apare inca "Ana Popescu - student" |
+| dupa logout + login | niciun claim `role`; Ana intra, pentru ca are cont pe platforma | Ana intra, dar in header nu mai apare niciun rol |
+| Ana readaugata in `studenti` | da | da |
+
+Inainte de re-login:
+
+![Ana inainte de re-login](imagini/ex17-exp1-ana-inainte-relogin.png)
+
+Dupa re-login:
+
+![Ana dupa re-login](imagini/ex17-exp1-ana-dupa-relogin.png)
 
 **Experimentul 2 - Ioana Marin pierde rolul `cursuri:administrator`, cu pagina Users deschisa:**
 
 | Moment | Rezultat asteptat | Rezultat observat |
 |---|---|---|
-| F5 pe Users, fara re-login | pagina merge in continuare | `[DE COMPLETAT]` |
-| dupa logout + login | Access denied | `[DE COMPLETAT]` |
-| Ioana readaugata in `administratori-cursuri` | da | `[DE COMPLETAT]` |
+| refresh, fara re-login | Ioana este inca administrator | in header apare inca "Ioana Marin - administrator", iar meniul Users este vizibil |
+| dupa logout + login | Access denied pe Users | in header nu mai apare niciun rol, iar meniul Users a disparut |
+| Ioana readaugata in `administratori-cursuri` | da | da |
+
+Inainte de re-login:
+
+![Ioana inainte de re-login](imagini/ex17-exp2-ioana-inainte-relogin.png)
+
+Dupa re-login:
+
+![Ioana dupa re-login](imagini/ex17-exp2-ioana-dupa-relogin.png)
+
+**Concluzie din experimente:** schimbarea facuta in Keycloak (sursa autoritara) nu ajunge pe platforma cat timp cookie-ul cu copia veche este valid; devine vizibila abia la o noua autentificare, cand platforma primeste un ID token nou.
